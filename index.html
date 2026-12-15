@@ -13,7 +13,7 @@ button{min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var
 button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
 :focus-visible{outline:3px solid var(--me);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png"><meta name="apple-mobile-web-app-title" content="Gedankeninsel"></head><body>
+</style><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png"><meta name="apple-mobile-web-app-title" content="Gedankeninsel"><script>try{document.documentElement.dataset.theme=localStorage.getItem('gedankeninsel.theme')||'auto'}catch{}</script></head><body>
 <style>
 header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 18px;max-width:1240px;margin:auto}
 h1{font-size:clamp(24px,4vw,36px);line-height:1.05;margin:0}
@@ -61,7 +61,14 @@ header div{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 <style>
 :root{--bg:#f4f6fb;--card:white;--ink:#17243f;--line:#dce2ef;--me:#5549cf}
-@media(prefers-color-scheme:dark){:root{--bg:#101525;--card:#1d2539;--ink:#eef1ff;--line:#353e57;--me:#7566ef}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101525;--card:#1d2539;--ink:#eef1ff;--line:#353e57;--me:#7566ef}}
+:root[data-theme=dark]{--bg:#101525;--card:#1d2539;--ink:#eef1ff;--line:#353e57;--me:#7566ef}
+#theme{display:flex;gap:4px;margin:10px 0 20px;background:var(--bg);border-radius:18px;padding:4px}
+#theme button{margin:0;padding:0 6px;font-size:14px;width:auto;flex:auto}
+#theme button[aria-pressed=false]{background:transparent;color:var(--ink)}
+#status{color:#168669}
+:root[data-theme=dark] #status{color:#5de1b9}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #status{color:#5de1b9}}
 body{font-family:-apple-system,system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);overflow:hidden}
 nav,footer,.bar{display:flex;align-items:center;gap:8px}
 nav,footer{padding:10px 14px;background:var(--card);justify-content:space-between}
@@ -89,7 +96,7 @@ textarea{height:clamp(110px,29dvh,350px);font:16px/1.5 system-ui}
 @media(max-height:500px){#intro{display:none}}
 </style>
 <nav><div><b>Gedankeninsel</b><small id="status" role="status"></small></div><div class="bar"><button class="ghost" id="undo" hidden aria-label="Rückgängig">↶</button><button class="ghost" id="more" aria-label="Optionen">•••</button></div></nav>
-<dialog id="settings"><b>Meine Daten</b><p>Alles bleibt in diesem Browser. Sichere deine Daten vor einem Gerätewechsel oder dem Löschen von Websitedaten.</p>
+<dialog id="settings"><b>Darstellung</b><div id="theme" role="group" aria-label="Darstellung"><button data-mode="light">Hell</button><button data-mode="dark">Dunkel</button><button data-mode="auto">Automatisch</button></div><small id="themeNote"></small><b>Meine Daten</b><p>Alles bleibt in diesem Browser. Sichere deine Daten vor einem Gerätewechsel oder dem Löschen von Websitedaten.</p>
 <button id="backup">Backup sichern</button><button class="ghost" id="restore">Backup laden</button><input hidden type=file id="file" accept=".json,application/json">
 <button class="ghost" id="example">Beispiellisten ergänzen</button>
 <p>Abstand der Äste <input type="range" id="spread" min=".6" max="2.5" step=".05"></p>
@@ -417,6 +424,16 @@ function applyDraft(){
 $('ok').onclick=()=>{
  const i=target?base&&parse(base.text).findIndex(l=>l.title===target):-1;
  base=null;draft='';target=null;dlg.style.display=panel.style.display='none';persist();draw();fit();if(i>=0&&lists[i])open(i)
+};
+function setTheme(mode){
+ document.documentElement.dataset.theme=mode;
+ $('theme').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)))
+}
+setTheme(document.documentElement.dataset.theme||'auto');
+$('theme').onclick=e=>{
+ const mode=e.target.dataset.mode;if(!mode)return;
+ setTheme(mode);
+ try{localStorage.setItem('gedankeninsel.theme',mode);$('themeNote').textContent=''}catch{$('themeNote').textContent='Darstellung nur für diese Sitzung geändert.'}
 };
 $('more').onclick=()=>settings.showModal();
 $('example').onclick=()=>{settings.close();if(draft)return showEditor();target=null;draft=SAMPLE;showEditor()};
