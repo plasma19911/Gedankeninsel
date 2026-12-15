@@ -1,3 +1,17 @@
-const name='insel-v1-'+self.registration.scope;
+const name='insel-v2-'+self.registration.scope;
 self.oninstall=e=>e.waitUntil(caches.open(name).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./icon.png','./icon-180.png','./icon-192.png'])));
-self.onfetch=e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request).catch(()=>caches.open(name).then(c=>c.match(e.request,{ignoreSearch:true}))))}
+self.onactivate=e=>e.waitUntil(caches.delete('insel-v1-'+self.registration.scope));
+self.onfetch=e=>{
+ const req=e.request;
+ if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return;
+ e.respondWith((async()=>{
+ const cache=await caches.open(name);
+ try{
+ const response=await fetch(req);
+ if(response.ok&&req.mode==='navigate'){
+ await cache.put('./',response.clone()).catch(()=>{});
+ }
+ return response;
+ }catch{return (await cache.match(req.mode==='navigate'?'./':req,{ignoreSearch:true}))||Response.error()}
+ })())
+};
