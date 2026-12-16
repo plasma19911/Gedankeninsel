@@ -1,6 +1,7 @@
-const name='insel-v2-'+self.registration.scope;
-self.oninstall=e=>e.waitUntil(caches.open(name).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./icon.png','./icon-180.png','./icon-192.png'])));
-self.onactivate=e=>e.waitUntil(caches.delete('insel-v1-'+self.registration.scope));
+const name='insel-v3-'+self.registration.scope;
+self.onmessage=e=>{if(e.data==='activate')e.waitUntil(self.skipWaiting())};
+self.oninstall=e=>e.waitUntil(caches.open(name).then(c=>c.addAll(['./','./index.html','./manifest.webmanifest','./icon.png','./icon-180.png','./icon-192.png'].map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})))));
+self.onactivate=e=>e.waitUntil(caches.delete('insel-v2-'+self.registration.scope));
 self.onfetch=e=>{
  const req=e.request;
  if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return;

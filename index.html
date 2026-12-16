@@ -95,7 +95,26 @@ textarea{height:clamp(110px,29dvh,350px);font:16px/1.5 system-ui}
 #dlg{padding:10px}#dlg>div{padding:15px}
 @media(max-height:500px){#intro{display:none}}
 </style>
-<nav><div><b>Gedankeninsel</b><small id="status" role="status"></small></div><div class="bar"><button class="ghost" id="undo" hidden aria-label="Rückgängig">↶</button><button class="ghost" id="more" aria-label="Optionen">•••</button></div></nav>
+<style>
+#panel,.card,dialog[open],#dlg>div{animation:appear .2s ease-out}
+@keyframes appear{from{opacity:0;transform:translateY(9px)}}
+button{transition:background-color .18s,transform .15s}button:active{transform:scale(.95)}
+#svg{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#panel li.drag{touch-action:pan-y}#panel .handle{display:none;touch-action:none;padding:8px;cursor:grab}
+#panel.editing .handle{display:inline-block}
+#panel .tick{flex:none}#panel .r>span.handle{flex:none}
+#panel .r .task{flex:1}
+#panel .tick[aria-pressed=true]{color:var(--ink)}
+#fav{font-size:23px;margin-left:6px;vertical-align:middle}
+#fav[aria-pressed=true]{background:#ffdf80;color:#482f00}
+progress{display:block;width:100%;height:8px;margin:6px 0 12px;accent-color:var(--c)}
+#arrange{font-size:14px!important;padding:0 12px!important}
+#update{margin:4px auto;max-width:95%}
+#zoom{max-width:98%}
+#panel .del,#panel .sw{min-height:44px;width:44px}
+@media(max-width:600px){#stage #panel{max-height:76%}#panel.editing{max-height:58%!important}}
+</style>
+<button id="update" hidden>Update verfügbar · Neu laden</button><nav><div><b>Gedankeninsel</b><small id="status" role="status"></small></div><div class="bar"><button class="ghost" id="undo" hidden aria-label="Rückgängig">↶</button><button class="ghost" id="more" aria-label="Optionen">•••</button></div></nav>
 <dialog id="settings"><b>Darstellung</b><div id="theme" role="group" aria-label="Darstellung"><button data-mode="light">Hell</button><button data-mode="dark">Dunkel</button><button data-mode="auto">Automatisch</button></div><small id="themeNote"></small><b>Meine Daten</b><p>Alles bleibt in diesem Browser. Sichere deine Daten vor einem Gerätewechsel oder dem Löschen von Websitedaten.</p>
 <button id="backup">Backup sichern</button><button class="ghost" id="restore">Backup laden</button><input hidden type=file id="file" accept=".json,application/json">
 <button class="ghost" id="example">Beispiellisten ergänzen</button>
@@ -103,8 +122,8 @@ textarea{height:clamp(110px,29dvh,350px);font:16px/1.5 system-ui}
 <button onclick="this.parentNode.close()">Fertig</button></dialog>
 <div id="stage"><svg id="svg"></svg>
 <div id="intro"><b>Was beschäftigt dich?</b><small>Starte mit deiner ersten Liste.</small></div>
-<div class="bar" id="zoom"><button class="ghost" id="zout">−</button><button class="ghost" id="fit" aria-label="Zentrieren">⌾</button><button class="ghost" id="zin">+</button></div>
-<div id="browse" hidden><input type="search" id="query" placeholder="Listen und Einträge suchen"><div id="cards"></div></div><div id="panel"></div></div>
+<div class="bar" id="zoom"><button class="ghost" id="arrange">Anordnen</button><button class="ghost" id="zout">−</button><button class="ghost" id="fit" aria-label="Zentrieren">⌾</button><button class="ghost" id="zin">+</button></div>
+<div id="browse" hidden><button style="margin-bottom:8px" id="only" class="ghost" aria-pressed="false">☆ Nur Favoriten</button><input type="search" id="query" placeholder="Listen und Einträge suchen"><div id="cards"></div></div><div id="panel"></div></div>
 <footer><button id="map">Mindmap</button><button class="off" id="list">Listen</button><button id="edit">+ Liste</button></footer>
 
 <style>
@@ -205,7 +224,7 @@ function draw(){
   lists=parse(text);
   let ch=false;lists.forEach(L=>{if(!cols[L.title]){const used=new Set(lists.map(M=>cols[M.title]).filter(Boolean));
     let k=COLORS.find(c=>!used.has(c));if(!k){let h;do{h=Math.floor(Math.random()*360)}while(h<45||h>345);k=`hsl(${h} 60% 45%)`}cols[L.title]=k;ch=true}});
-  if(ch)try{persist()}catch(e){}
+  
   const W=stage.clientWidth,H=stage.clientHeight,cx=0,cy=0;
   const n=lists.length||1,R=Math.max(170,Math.min(320,60+n*28))*spread;
   gR=R;gN=n;let g='';
@@ -226,7 +245,7 @@ function draw(){
     const lines=wrap(L.title,14),w=Math.max(...lines.map(l=>l.length))*10+40,h=lines.length*20+34;
     g+=`<g class="node head" data-i="${i}" transform="translate(${x} ${y}) scale(${K(i)}) translate(${-x} ${-y})" tabindex="0" role="button" aria-label="${esc(L.title)}">${shp(shapes[L.title]||"pill",x,y,w,h,c)}`+
       lines.map((l,k)=>`<text x="${x}" y="${y-(lines.length-1)*10+k*20+6}" text-anchor="middle" fill="#fff" font-size="17">${esc(l)}</text>`).join('')+
-      `<circle cx="${x+w/2-4}" cy="${y-h/2+4}" r="13" fill="var(--card)" stroke="${c}" stroke-width="3"/><text x="${x+w/2-4}" y="${y-h/2+9}" text-anchor="middle" font-size="13" fill="var(--ink)">${L.items.length}</text></g>`;
+      `<circle cx="${x+w/2-4}" cy="${y-h/2+4}" r="16" fill="var(--card)" stroke="var(--line)" stroke-width="4"/><circle cx="${x+w/2-4}" cy="${y-h/2+4}" r="16" fill="none" stroke="${c}" stroke-width="4" pathLength="100" stroke-dasharray="${100*done(L)/(L.items.length||1)} 100" transform="rotate(-90 ${x+w/2-4} ${y-h/2+4})"/>${favorites.includes(L.title)?`<text x="${x-w/2}" y="${y-h/2+10}" fill="#ffcf45" stroke="#794609" stroke-width="1" font-size="29">★</text>`:""}<text x="${x+w/2-4}" y="${y-h/2+9}" text-anchor="middle" font-size="13" fill="var(--ink)">${L.items.length&&done(L)===L.items.length?"✓":L.items.length}</text></g>`;
   });
   lists.forEach((L,i)=>{
     const [a,x,y]=P(i),c=col(i);
@@ -246,20 +265,49 @@ function draw(){
 <text y="36" text-anchor="middle" fill="#232a3d" font-size="28" font-weight="800">Ich</text></g>`;
 
   svg.innerHTML=`<g id="vp">${g}</g>`;
-  apply();refresh();
+  apply();if(!pts.size)refresh();
 }
 function P(i){const p=place[lists[i].title]||{};const a=p.a??(-Math.PI/2+i*2*Math.PI/gN),d=p.d??1;return[a,Math.cos(a)*gR*d,Math.sin(a)*gR*d]}
 function apply(){const W=stage.clientWidth,H=stage.clientHeight;const vp=document.getElementById('vp');if(vp)vp.setAttribute('transform',`translate(${W/2+view.x} ${H/2+view.y}) scale(${view.k})`)}
 function fit(){const b=$('vp').getBBox(),k=Math.min(1.25,(stage.clientWidth-32)/(b.width||1),(stage.clientHeight-95)/(b.height||1));view={x:-(b.x+b.width/2)*k,y:-(b.y+b.height/2)*k-12,k:Math.max(.05,k)};apply()}
 
+function motion(el,frames){
+ if(el?.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate(frames,{duration:260,easing:'ease-out'})
+}
+document.getElementById('arrange').onclick=()=>{
+ if(!lists.length)return;
+ snap();panel.style.display='none';
+ const occupied=[{x:0,y:0,w:90,h:102}],centers=new Map(),remaining=new Set(lists.map((_,i)=>i));
+ const nodes=svg.querySelectorAll('.head');
+ while(remaining.size){
+ let i=[...remaining].find(i=>!parent[lists[i].title]||centers.has(parent[lists[i].title]));
+ if(i===undefined)i=remaining.values().next().value;
+ remaining.delete(i);
+ const t=lists[i].title,b=nodes[i].getBBox(),[angle,x,y]=P(i),origin=centers.get(parent[t])||occupied[0];
+ const w=Math.max(x-b.x,b.x+b.width-x)*K(i)+18,h=Math.max(y-b.y,b.y+b.height-y)*K(i)+18;
+ const a=origin===occupied[0]?angle:Math.atan2(origin.y,origin.x);
+ let best,score=Infinity;
+ for(let r=130;r<score&&r<50000;r+=32){
+ for(let j=0;j<32;j++){
+ const u=a+(j%2?-1:1)*Math.ceil(j/2)*Math.PI/16;
+ const X=origin.x+r*Math.cos(u),Y=origin.y+r*Math.sin(u),v=r+j*5;
+ if(v>=score||occupied.some(o=>Math.abs(X-o.x)<o.w+w&&Math.abs(Y-o.y)<o.h+h))continue;
+ best={x:X,y:Y,w,h};score=v
+ }}
+ if(!best){undoBtn.click();return}occupied.push(best);centers.set(t,best);
+ place[t]={a:Math.atan2(best.y,best.x),d:Math.hypot(best.x,best.y)/gR}
+ }
+ draw();fit();persist();motion(svg,[{opacity:.35},{opacity:1}])
+};
 function open(i){
+ if(curOpen!==i||panel.style.display==='none')panel.scrollTop=0;
   curOpen=i;const L=lists[i],c=col(i);panel.style.setProperty('--c',c);
   const ss=st[L.title]||[];
   panel.classList.toggle('editing',editMode);
-  panel.innerHTML=`<button class="x" id="px">Schließen</button><button class="x" id="pe">${editMode?'Fertig':'Gestalten'}</button><h2>${esc(L.title)}</h2><button id="write">Einträge bearbeiten</button>`+
+  panel.innerHTML=`<button class="x" id="px">Schließen</button><button class="x" id="pe">${editMode?'Fertig':'Gestalten'}</button><h2>${esc(L.title)}</h2><button id="write">Einträge bearbeiten</button><button id="fav" class="ghost" aria-label="Favorit" aria-pressed="${favorites.includes(L.title)}">${favorites.includes(L.title)?'★':'☆'}</button>${meter(L)}`+
     (ss.length?`<div class="onway"><b>Auf dem Weg zu dir:</b>${ss.map((S,k)=>`<div class="r"><span>${esc(S.t)}</span><span><button class="ghost sb" data-k="${k}" data-a="back">↩ in Liste</button><button class="del" data-k="${k}" data-a="del" aria-label="Löschen">✕</button></span></div>`).join('')}</div>`:'')+
-    (L.items.length?`<p class="hint">Eintrag festhalten und ziehen: auf einen Weg = dort als Station ablegen, auf eine Überschrift = in diese Liste verschieben.</p><ul>${L.items.map((it,j)=>`<li class="drag" data-t="${esc(it.t)}"><span class="r"><button class="tick" data-check="${j}" aria-label="Erledigt">${it.t.startsWith('☑ ')?'●':'○'}</button><span class="${it.t.startsWith('☑ ')?'checked':''}">${esc(it.t.replace(/^☑ /,''))}</span><button class="del" data-j="${j}" aria-label="Löschen">✕</button></span>${it.sub.length?`<ul>${it.sub.map((s,k)=>`<li><span class="r"><span>${esc(s)}</span><button class="del" data-j="${j}" data-k="${k}" aria-label="Löschen">✕</button></span></li>`).join('')}</ul>`:''}</li>`).join('')}</ul>`:'<p>Keine Einträge.</p>')+
-    `${parent[L.title]&&lists.some(M=>M.title===parent[L.title])?`<div class="cols"><b>Hängt an:</b> ${esc(parent[L.title])} <button class="lk" id="toMe">Wieder an „Ich“ hängen</button></div>`:''}<div class="cols"><b>Größe:</b> <input type="range" id="size" min="0.6" max="2.5" step="0.05" value="${K(i)}" aria-label="Größe"><small>klein ↔ groß</small></div><div class="cols"><b>Nähe zu mir:</b> <input type="range" id="dist" min="0.45" max="2.5" step="0.05" value="${(place[L.title]||{}).d??1}" aria-label="Nähe zu mir"><small>nah ↔ weit</small></div><div class="cols"><b>Form:</b> ${SHAPES.map(([k,n])=>`<button class="shp${(shapes[L.title]||'pill')===k?' on':''}" data-s="${k}" aria-label="${n}" title="${n}"><svg viewBox="0 0 40 40" width="26" height="26">${shp(k,20,20,k==='pill'?34:14,k==='pill'?18:14,'currentColor')}</svg></button>`).join('')}</div><div class="cols"><b>Farbe:</b> ${COLORS.map(k=>`<button class="sw" data-c="${k}" style="background:${k}" aria-label="Farbe ${k}"></button>`).join('')}<input type="color" id="cpick" value="${c}" aria-label="Eigene Farbe"></div><div class="cols"><b>Verknüpfen:</b> ${lists.map((M,m)=>m===i?'':`<button class="lk${links.some(([A,B])=>(A===L.title&&B===M.title)||(B===L.title&&A===M.title))?' on':''}" data-m="${m}">${esc(M.title)}</button>`).join('')||'–'}</div><button class="ghost dellist" id="dellist">Ganze Liste löschen</button>`;
+    (L.items.length?`<p class="hint">Am Griff ⠿ ziehen: auf einen Weg = dort als Station ablegen, auf eine Überschrift = in diese Liste verschieben.</p><ul>${L.items.map((it,j)=>`<li class="drag" data-t="${esc(it.t)}"><span class="r"><span class="handle" aria-hidden="true">⠿</span><button class="tick" aria-pressed="${it.t.startsWith('☑ ')}" data-check="${j}" aria-label="Erledigt">${it.t.startsWith('☑ ')?'●':'○'}</button><span class="task ${it.t.startsWith('☑ ')?'checked':''}">${esc(it.t.replace(/^☑ /,''))}</span><button class="del" data-j="${j}" aria-label="Löschen">✕</button></span>${it.sub.length?`<ul>${it.sub.map((s,k)=>`<li><span class="r"><span>${esc(s)}</span><button class="del" data-j="${j}" data-k="${k}" aria-label="Löschen">✕</button></span></li>`).join('')}</ul>`:''}</li>`).join('')}</ul>`:'<p>Keine Einträge.</p>')+
+    `${parent[L.title]&&lists.some(M=>M.title===parent[L.title])?`<div class="cols"><b>Hängt an:</b> ${esc(parent[L.title])} <button class="lk" id="toMe">Wieder an „Ich“ hängen</button></div>`:''}<div class="cols"><b>Größe:</b> <input type="range" id="size" min="0.6" max="2.5" step="0.05" value="${K(i)}" aria-label="Größe"><small>klein ↔ groß</small></div><div class="cols"><b>Nähe zu mir:</b> <input type="range" id="dist" min="0.35" max="${Math.max(2.5,place[L.title]?.d||1)}" step="0.05" value="${(place[L.title]||{}).d??1}" aria-label="Nähe zu mir"><small>nah ↔ weit</small></div><div class="cols"><b>Form:</b> ${SHAPES.map(([k,n])=>`<button class="shp${(shapes[L.title]||'pill')===k?' on':''}" data-s="${k}" aria-label="${n}" title="${n}"><svg viewBox="0 0 40 40" width="26" height="26">${shp(k,20,20,k==='pill'?34:14,k==='pill'?18:14,'currentColor')}</svg></button>`).join('')}</div><div class="cols"><b>Farbe:</b> ${COLORS.map(k=>`<button class="sw" data-c="${k}" style="background:${k}" aria-label="Farbe ${k}"></button>`).join('')}<input type="color" id="cpick" value="${c}" aria-label="Eigene Farbe"></div><div class="cols"><b>Verknüpfen:</b> ${lists.map((M,m)=>m===i?'':`<button class="lk${links.some(([A,B])=>(A===L.title&&B===M.title)||(B===L.title&&A===M.title))?' on':''}" data-m="${m}">${esc(M.title)}</button>`).join('')||'–'}</div><button class="ghost dellist" id="dellist">Ganze Liste löschen</button>`;
   panel.querySelectorAll('.del[data-j]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();snap();const j=+b.dataset.j;
     if(b.dataset.k!=null)L.items[j].sub.splice(+b.dataset.k,1);else{if(next[L.title]===L.items[j].t)delete next[L.title];L.items.splice(j,1)}
     commit();open(i)});
@@ -274,8 +322,9 @@ function open(i){
     if(k>=0)links.splice(k,1);else links.push([L.title,T]);saveLinks();draw();open(i)});
   document.getElementById('dellist').onclick=()=>{if(!confirm("Liste löschen?"))return;snap();rename(L.title,null);delete next[L.title];lists.splice(i,1);commit();panel.style.display='none'};
   document.getElementById('pe').onclick=()=>{editMode=!editMode;open(i)};
-  $('write').onclick=()=>editor(L);
- panel.querySelectorAll('.tick').forEach(b=>b.onclick=()=>{snap();let it=L.items[b.dataset.check];it.t=it.t.startsWith('☑ ')?it.t.slice(2):'☑ '+it.t;commit();open(i)});
+  $('fav').onclick=()=>{snap();favorites=favorites.includes(L.title)?favorites.filter(t=>t!==L.title):[...favorites,L.title];persist();draw();open(i)};
+ $('write').onclick=()=>editor(L);
+ panel.querySelectorAll('.tick').forEach(b=>b.onclick=()=>{snap();let it=L.items[b.dataset.check];it.t=it.t.startsWith('☑ ')?it.t.slice(2):'☑ '+it.t;commit();open(i);motion(panel.querySelector('progress'),[{transform:'scaleY(1.7)'},{transform:'scaleY(1)'}])});
  panel.style.display='block';document.getElementById('px').onclick=()=>panel.style.display='none';
   panel.querySelectorAll('[data-a]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();snap();const S=ss.splice(+b.dataset.k,1)[0];
     if(b.dataset.a==='back')L.items.push({t:S.t,sub:S.sub||[]});st[L.title]=ss;saveSt();commit();open(i)});
@@ -290,7 +339,7 @@ function serialize(){return lists.map(L=>[L.title,...L.items.flatMap(it=>['- '+i
 function commit(){text=serialize();try{persist()}catch(e){}saveNext();draw()}
 const undoBtn=document.getElementById('undo');
 undoBtn.onclick=()=>{if(hist.length){load(JSON.parse(hist.pop()));panel.style.display='none';draw();persist();fit();undoBtn.hidden=!hist.length}};
-panel.addEventListener('pointerdown',e=>{if(!editMode||e.target.closest('button'))return;const li=e.target.closest('li.drag');if(!li)return;e.preventDefault();
+panel.addEventListener('pointerdown',e=>{if(!editMode||!e.target.closest('.handle'))return;const li=e.target.closest('li.drag');if(!li)return;e.preventDefault();
   const gh=document.createElement('div');gh.className='ghost-item';gh.textContent=li.dataset.t;document.body.appendChild(gh);
   svg.classList.add('dragging');dd={t:li.dataset.t,gh,from:curOpen,j:[...li.parentNode.children].indexOf(li)};moveG(e);panel.classList.add('fade')});
 function moveG(e){dd.gh.style.left=e.clientX+'px';dd.gh.style.top=e.clientY+'px';
@@ -298,7 +347,7 @@ function moveG(e){dd.gh.style.left=e.clientX+'px';dd.gh.style.top=e.clientY+'px'
   const h=hitAt(e);if(h)h.setAttribute('stroke','#8884')}
 function hitAt(e){const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.closest?el.closest('.hit,.node'):null}
 window.addEventListener('pointermove',e=>{if(dd)moveG(e)});
-const endD=e=>{if(!dd)return;const h=hitAt(e);svg.classList.remove('dragging');dd.gh.remove();panel.classList.remove('fade');
+const endD=e=>{if(!dd)return;const h=e.type==='pointercancel'?null:hitAt(e);svg.classList.remove('dragging');dd.gh.remove();panel.classList.remove('fade');
   if(h&&h.classList.contains('head')&&+h.dataset.i!==dd.from){const to=+h.dataset.i,F=lists[dd.from];snap();
     const it=F.items.splice(dd.j,1)[0];if(next[F.title]===it.t)delete next[F.title];lists[to].items.push(it);dd=null;commit();open(to);return}
   if(h&&h.dataset.i!=null&&!h.classList.contains('head')){const to=+h.dataset.i,T=lists[to],F=lists[dd.from];snap();
@@ -313,31 +362,33 @@ window.addEventListener('pointerup',endD);window.addEventListener('pointercancel
 
 // pan/zoom
 let drag=null,moved=false,pts=new Map(),pinch=null;
-let headI=null;stage.addEventListener('pointerdown',e=>{if(!e.target.closest('#svg'))return;stage.setPointerCapture(e.pointerId);const hd=e.target.closest&&e.target.closest('.head');headI=hd&&pts.size===0?+hd.dataset.i:null;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
-  if(pts.size===2){drag=null;moved=true;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:view.k}}else drag={x:e.clientX-view.x,y:e.clientY-view.y,sx:e.clientX,sy:e.clientY}});
+let beforeDrag={},frame=0;
+function midpoint(a,b){const r=stage.getBoundingClientRect();return {x:(a.x+b.x-r.width)/2-r.left,y:(a.y+b.y-r.height)/2-r.top}}
+let headI=null;stage.addEventListener('pointerdown',e=>{if(!e.target.closest('#svg')||pts.size>=2)return;if(pts.size&&headI!=null&&moved){place=beforeDrag;draw()}if(!pts.size)beforeDrag=JSON.parse(JSON.stringify(place));stage.setPointerCapture(e.pointerId);const hd=e.target.closest&&e.target.closest('.head');headI=hd&&pts.size===0?+hd.dataset.i:null;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+  if(pts.size===2){drag=null;moved=true;const[a,b]=[...pts.values()];const m=midpoint(a,b);pinch={d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),k:view.k,x:(m.x-view.x)/view.k,y:(m.y-view.y)/view.k}}else drag={x:e.clientX-view.x,y:e.clientY-view.y,sx:e.clientX,sy:e.clientY}});
 stage.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pinch&&pts.size===2){const[a,b]=[...pts.values()];view.k=Math.max(.3,Math.min(3,pinch.k*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));moved=true;apply();return}
+  if(pinch&&pts.size===2){const[a,b]=[...pts.values()];view.k=Math.max(.05,Math.min(4,pinch.k*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));const m=midpoint(a,b);view.x=m.x-pinch.x*view.k;view.y=m.y-pinch.y*view.k;moved=true;apply();return}
   if(drag){if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6)moved=true;if(moved&&headI!=null){const rc=stage.getBoundingClientRect(),mx=(e.clientX-rc.left-rc.width/2-view.x)/view.k,my=(e.clientY-rc.top-rc.height/2-view.y)/view.k;
-    place[lists[headI].title]={a:Math.atan2(my,mx),d:Math.max(.35,Math.hypot(mx,my)/gR)};draw();return}
+    place[lists[headI].title]={a:Math.atan2(my,mx),d:Math.max(.35,Math.hypot(mx,my)/gR)};if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()});return}
     if(moved){view.x=e.clientX-drag.x;view.y=e.clientY-drag.y;apply()}}});
-const up=e=>{if(!pts.has(e.pointerId))return;if(headI!=null&&moved){const [mx,my]=toMap(e),me=lists[headI].title;
-    if(Math.hypot(mx,my)<80){snap();delete parent[me];const q=P(headI);place[me]={a:q[0],d:1};savePar();draw()}
+const up=e=>{if(!pts.has(e.pointerId))return;if(headI!=null&&moved){const temp=place;place=beforeDrag;snap();place=temp;const [mx,my]=toMap(e),me=lists[headI].title;
+    if(Math.hypot(mx,my)<80){delete parent[me];const q=P(headI);place[me]={a:q[0],d:1};savePar();draw()}
     else{const j=lists.findIndex((L,k)=>{if(k===headI)return false;const q=P(k);return Math.hypot(q[1]-mx,q[2]-my)<60*K(k)});
       const cyc=()=>lists.some(L=>{let t=parent[L.title],g=0;while(t&&g++<60){if(t===L.title)return true;t=parent[t]}return g>=60});
       const unlink=(A,B)=>{links=links.filter(([x,y])=>!((x===A&&y===B)||(x===B&&y===A)));saveLinks()};
       let lineJ=-1;if(j<0)lists.forEach((L,k)=>{if(k===headI||lineJ>=0)return;const q=P(k),[o1,o2]=O(k),v1=q[1]-o1,v2=q[2]-o2,l2=v1*v1+v2*v2||1,t=((mx-o1)*v1+(my-o2)*v2)/l2;
         if(t>.15&&t<.85&&Math.hypot(o1+v1*t-mx,o2+v2*t-my)<35)lineJ=k});
-      if(lineJ>=0){const R2=lists[lineJ].title,oldP=parent[R2],bp=JSON.stringify(parent);snap();
+      if(lineJ>=0){const R2=lists[lineJ].title,oldP=parent[R2],bp=JSON.stringify(parent);
         if(oldP)parent[me]=oldP;else delete parent[me];parent[R2]=me;
-        if(cyc()){parent=JSON.parse(bp);hist.pop()}else{const q=P(lineJ),[o1,o2]=O(lineJ),nx=(q[1]+o1)/2,ny=(q[2]+o2)/2;
+        if(cyc()){parent=JSON.parse(bp)}else{const q=P(lineJ),[o1,o2]=O(lineJ),nx=(q[1]+o1)/2,ny=(q[2]+o2)/2;
           place[me]={a:Math.atan2(ny,nx),d:Math.max(.35,Math.hypot(nx,ny)/gR)};unlink(me,R2);savePar();draw()}}
       if(j>=0){unlink(me,lists[j].title);let t=lists[j].title,ok=true,guard=0;while(t&&guard++<50){if(t===me){ok=false;break}t=parent[t]}
-        if(ok){snap();parent[me]=lists[j].title;const q=P(j);let ux=q[1],uy=q[2],l=Math.hypot(ux,uy)||1;ux/=l;uy/=l;
+        if(ok){parent[me]=lists[j].title;const q=P(j);let ux=q[1],uy=q[2],l=Math.hypot(ux,uy)||1;ux/=l;uy/=l;
           const nx=q[1]+ux*150-uy*40,ny=q[2]+uy*150+ux*40;place[me]={a:Math.atan2(ny,nx),d:Math.hypot(nx,ny)/gR};savePar();draw()}}}
-    savePlace()}pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!pts.size){
+    savePlace()}pts.delete(e.pointerId);if(pinch&&pts.size===1){const p=[...pts.values()][0];drag={x:p.x-view.x,y:p.y-view.y,sx:p.x,sy:p.y};moved=true}if(pts.size<2)pinch=null;if(!pts.size){
   if(!moved&&drag){const n=document.elementFromPoint(e.clientX,e.clientY)?.closest('.node');if(n)open(+n.dataset.i)}drag=null}};
-stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
-stage.addEventListener('wheel',e=>{if(!e.target.closest('#svg'))return;e.preventDefault();view.k=Math.max(.3,Math.min(3,view.k*(e.deltaY<0?1.1:.9)));apply()},{passive:false});
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',e=>{if(!pts.has(e.pointerId))return;if(headI!=null)place=beforeDrag;pts.clear();drag=pinch=headI=null;draw()});
+stage.addEventListener('wheel',e=>{if(!e.target.closest('#svg'))return;e.preventDefault();view.k=Math.max(.05,Math.min(4,view.k*(e.deltaY<0?1.1:.9)));apply()},{passive:false});
 svg.addEventListener('keydown',e=>{const n=e.target.closest('.node');if(n&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(+n.dataset.i)}});
 
 
@@ -345,14 +396,14 @@ svg.addEventListener('keydown',e=>{const n=e.target.closest('.node');if(n&&(e.ke
 
 
 
-document.getElementById('fit').onclick=fit;
+document.getElementById('fit').onclick=()=>{fit();motion(svg,[{opacity:.45},{opacity:1}])};
 const sp=document.getElementById('spread');sp.value=spread;sp.oninput=()=>{spread=+sp.value;try{persist()}catch(e){}draw()};
-const zoom=f=>{view.k=Math.max(.3,Math.min(3,view.k*f));apply()};
+const zoom=f=>{view.k=Math.max(.05,Math.min(4,view.k*f));apply()};
 document.getElementById('zin').onclick=()=>zoom(1.2);document.getElementById('zout').onclick=()=>zoom(1/1.2);
 const ro=new ResizeObserver(()=>{if(!view.x&&!view.y)fit();else apply()});ro.observe(stage);
 const $=id=>document.getElementById(id),key='gedankeninsel.v1',settings=$('settings');
-let base=null,valid=false,draft='',target=null,raw='';
-function state(){return {base,text,cols,spread,links,st,shapes,parent,sz,place,next,draft,target}}
+let favorites=[],only=false,base=null,valid=false,draft='',target=null,raw='';
+function state(){return {favorites,base,text,cols,spread,links,st,shapes,parent,sz,place,next,draft,target}}
 function load(d){
  if(typeof d.text!=='string'||typeof d.draft!=='string'||!Array.isArray(d.links)||!d.links.every(a=>Array.isArray(a)&&a.length===2&&a.every(x=>typeof x==='string'))||!(typeof d.spread==='number'&&d.spread>=.6&&d.spread<=2.5))throw Error();
  for(let k of ['cols','st','shapes','parent','sz','place','next']){
@@ -363,6 +414,7 @@ function load(d){
  if(k==='place'&&(!Number.isFinite(v.a)||!Number.isFinite(v.d)))throw Error();
  if(k==='sz'&&!Number.isFinite(v))throw Error()
  }}
+ favorites=Array.isArray(d.favorites)?d.favorites.filter(t=>typeof t==="string"):[];
  ;({base=null,text,cols,spread,links,st,shapes,parent,sz,place,next,draft,target}=d);sp.value=spread
 }
 function persist(){
@@ -371,15 +423,21 @@ function persist(){
  $('status').textContent=draft?'✓ Automatisch gespeichert':'✓ Lokal gespeichert';$('status').style.color=''
  }catch{$('status').textContent='Nicht gespeichert · Backup!';$('status').style.color='#e54e42'}
 }
+function done(l){return l.items.filter(x=>x.t.startsWith('☑ ')).length}
+// l.items.filter(x=>x.t.startsWith('☑ ')).length;
+function meter(l){return '<small>'+done(l)+' von '+l.items.length+' erledigt</small><progress aria-label="Fortschritt" value="'+done(l)+'" max="'+(l.items.length||1)+'"></progress>'}
+$('only').onclick=()=>{only=!only;$('only').setAttribute('aria-pressed',String(only));$('only').textContent=only?'★ Alle anzeigen':'☆ Nur Favoriten';refresh()};
 function refresh(){
+ $('arrange').hidden=!lists.length;
  $('intro').hidden=!!lists.length;
  $('list').textContent='Listen · '+lists.length;
  const q=$('query').value.toLowerCase().trim();
- $('cards').innerHTML=lists.map((l,i)=>{
+ $('cards').innerHTML=lists.map((l,i)=>({l,i,f:favorites.includes(l.title)})).sort((a,b)=>Number(b.f)-Number(a.f)).map(({l,i,f})=>{
+ if(only&&!f)return '';
  const items=l.items,all=items.flatMap(x=>[x.t,...x.sub]),match=all.find(s=>s.toLowerCase().includes(q));
  if(q&&!match&&!l.title.toLowerCase().includes(q))return '';
- return '<button class="card" data-index="'+i+'" style="--c:'+col(i)+'"><b>'+esc(l.title)+'</b><small>'+items.filter(x=>x.t.startsWith('☑ ')).length+' von '+items.length+' erledigt</small>'+esc((q?match:items.slice(0,3).map(x=>x.t).join(' · '))?.slice(0,90)||'')+'</button>'
- }).join('')||'<p>'+(q?'Keine Treffer':'Tippe auf „+ Liste“, um anzufangen.')+'</p>'
+ return '<button class="card" data-index="'+i+'" style="--c:'+col(i)+'"><b>'+(f?'★ ':'')+esc(l.title)+'</b>'+meter(l)+esc((q?match:items.slice(0,3).map(x=>x.t).join(' · '))?.slice(0,90)||'')+'</button>'
+ }).join('')||'<p>'+(q?'Keine Treffer':only?'Noch keine Favoriten. Öffne eine Liste und tippe auf ☆.':'Tippe auf „+ Liste“, um anzufangen.')+'</p>'
 }
 $('query').oninput=refresh;
 $('cards').onclick=e=>{let b=e.target.closest('button');if(b){editMode=false;open(+b.dataset.index)}};
@@ -408,6 +466,7 @@ function preview(){
 $('edit').onclick=()=>draft?showEditor():editor();
 $('cancel').onclick=()=>{if(draft&&!confirm('Entwurf verwerfen?'))return;load(base);persist();draw();fit();dlg.style.display='none'};
 function rename(a,b){
+ favorites=favorites.map(t=>t===a?b:t).filter(Boolean);
  for(let obj of [cols,shapes,st,sz,place,next,parent]){if(b&&Object.hasOwn(obj,a))obj[b]=obj[a];delete obj[a]}
  for(let k in parent)if(parent[k]===a){if(b)parent[k]=b;else delete parent[k]}
  links=links.map(pair=>pair.map(t=>t===a?b:t)).filter(p=>p.every(Boolean))
@@ -445,7 +504,7 @@ $('file').onchange=async e=>{
  try{const data=JSON.parse(await f.text());if(!confirm('Aktuelle Daten durch Backup ersetzen?'))return;load(data);draw();fit();persist();hist.length=0;undoBtn.hidden=true;panel.style.display='none';settings.close()}
  catch{load(JSON.parse(old));draw();alert('Backup konnte nicht geladen werden.')}
 };
-try{raw=localStorage.getItem(key);if(raw)load(JSON.parse(raw));persist()}catch{$('status').textContent='Speicher nicht verfügbar';raw=undefined}
+try{raw=localStorage.getItem(key);if(raw){load(JSON.parse(raw));$('status').textContent='✓ Lokal gespeichert'}else persist()}catch{$('status').textContent='Speicher nicht verfügbar';raw=undefined}
 if(base&&draft)showEditor();else base=null;
 if(window.visualViewport){
  const adjust=()=>{dlg.style.height=window.visualViewport.height+'px';dlg.style.top=window.visualViewport.offsetTop+'px'};
@@ -453,7 +512,18 @@ if(window.visualViewport){
 }
 
 
-draw();fit();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+draw();fit();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
+ const button=$('update');
+ function offer(){if(reg.waiting&&navigator.serviceWorker.controller)button.hidden=false}
+ offer();reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed')setTimeout(offer,300)})});
+ button.onclick=()=>{if(!reg.waiting){location.reload();return}
+ if(localStorage.getItem(key)!==raw||$('status').textContent.startsWith('Nicht'))return alert('Bitte zuerst ein Backup sichern.');
+ navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+ reg.waiting.postMessage('activate')
+ };
+ function check(){if(!document.hidden){offer();reg.update().catch(()=>{})}}
+ document.addEventListener('visibilitychange',check);window.addEventListener('online',check);setInterval(check,900000)
+}).catch(()=>{});
 }
 </script>
 </body></html>
