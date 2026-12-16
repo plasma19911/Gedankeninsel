@@ -108,6 +108,11 @@ button{transition:background-color .18s,transform .15s}button:active{transform:s
 #fav{font-size:23px;margin-left:6px;vertical-align:middle}
 #fav[aria-pressed=true]{background:#ffdf80;color:#482f00}
 progress{display:block;width:100%;height:8px;margin:6px 0 12px;accent-color:var(--c)}
+.node.head:not(.favorite) .label{font-weight:650}
+.head.favorite{filter:drop-shadow(0 0 7px var(--c))}
+.head.favorite .label{font-weight:950;stroke:#fff;stroke-width:.45px;paint-order:stroke;letter-spacing:.15px}
+.card.favorite{border-color:var(--c);box-shadow:0 0 12px color-mix(in srgb,var(--c) 42%,transparent)}
+.card.favorite b,#panel h2.favorite{font-weight:900;text-shadow:0 0 8px color-mix(in srgb,var(--c) 50%,transparent)}
 #arrange{font-size:14px!important;padding:0 12px!important}
 #update{margin:4px auto;max-width:95%}
 #zoom{max-width:98%}
@@ -243,8 +248,8 @@ function draw(){
   lists.forEach((L,i)=>{
     const [a,x,y]=P(i),c=col(i);
     const lines=wrap(L.title,14),w=Math.max(...lines.map(l=>l.length))*10+40,h=lines.length*20+34;
-    g+=`<g class="node head" data-i="${i}" transform="translate(${x} ${y}) scale(${K(i)}) translate(${-x} ${-y})" tabindex="0" role="button" aria-label="${esc(L.title)}">${shp(shapes[L.title]||"pill",x,y,w,h,c)}`+
-      lines.map((l,k)=>`<text x="${x}" y="${y-(lines.length-1)*10+k*20+6}" text-anchor="middle" fill="#fff" font-size="17">${esc(l)}</text>`).join('')+
+    g+=`<g class="node head${favorites.includes(L.title)?' favorite':''}" style="--c:${esc(c)}" data-i="${i}" transform="translate(${x} ${y}) scale(${K(i)}) translate(${-x} ${-y})" tabindex="0" role="button" aria-label="${esc(L.title)}">${shp(shapes[L.title]||"pill",x,y,w,h,c)}`+
+      lines.map((l,k)=>`<text class="label" x="${x}" y="${y-(lines.length-1)*10+k*20+6}" text-anchor="middle" fill="#fff" font-size="17">${esc(l)}</text>`).join('')+
       `<circle cx="${x+w/2-4}" cy="${y-h/2+4}" r="16" fill="var(--card)" stroke="var(--line)" stroke-width="4"/><circle cx="${x+w/2-4}" cy="${y-h/2+4}" r="16" fill="none" stroke="${c}" stroke-width="4" pathLength="100" stroke-dasharray="${100*done(L)/(L.items.length||1)} 100" transform="rotate(-90 ${x+w/2-4} ${y-h/2+4})"/>${favorites.includes(L.title)?`<text x="${x-w/2}" y="${y-h/2+10}" fill="#ffcf45" stroke="#794609" stroke-width="1" font-size="29">★</text>`:""}<text x="${x+w/2-4}" y="${y-h/2+9}" text-anchor="middle" font-size="13" fill="var(--ink)">${L.items.length&&done(L)===L.items.length?"✓":L.items.length}</text></g>`;
   });
   lists.forEach((L,i)=>{
@@ -304,7 +309,7 @@ function open(i){
   curOpen=i;const L=lists[i],c=col(i);panel.style.setProperty('--c',c);
   const ss=st[L.title]||[];
   panel.classList.toggle('editing',editMode);
-  panel.innerHTML=`<button class="x" id="px">Schließen</button><button class="x" id="pe">${editMode?'Fertig':'Gestalten'}</button><h2>${esc(L.title)}</h2><button id="write">Einträge bearbeiten</button><button id="fav" class="ghost" aria-label="Favorit" aria-pressed="${favorites.includes(L.title)}">${favorites.includes(L.title)?'★':'☆'}</button>${meter(L)}`+
+  panel.innerHTML=`<button class="x" id="px">Schließen</button><button class="x" id="pe">${editMode?'Fertig':'Gestalten'}</button><h2 class="${favorites.includes(L.title)?'favorite':''}">${esc(L.title)}</h2><button id="write">Einträge bearbeiten</button><button id="fav" class="ghost" aria-label="Favorit" aria-pressed="${favorites.includes(L.title)}">${favorites.includes(L.title)?'★':'☆'}</button>${meter(L)}`+
     (ss.length?`<div class="onway"><b>Auf dem Weg zu dir:</b>${ss.map((S,k)=>`<div class="r"><span>${esc(S.t)}</span><span><button class="ghost sb" data-k="${k}" data-a="back">↩ in Liste</button><button class="del" data-k="${k}" data-a="del" aria-label="Löschen">✕</button></span></div>`).join('')}</div>`:'')+
     (L.items.length?`<p class="hint">Am Griff ⠿ ziehen: auf einen Weg = dort als Station ablegen, auf eine Überschrift = in diese Liste verschieben.</p><ul>${L.items.map((it,j)=>`<li class="drag" data-t="${esc(it.t)}"><span class="r"><span class="handle" aria-hidden="true">⠿</span><button class="tick" aria-pressed="${it.t.startsWith('☑ ')}" data-check="${j}" aria-label="Erledigt">${it.t.startsWith('☑ ')?'●':'○'}</button><span class="task ${it.t.startsWith('☑ ')?'checked':''}">${esc(it.t.replace(/^☑ /,''))}</span><button class="del" data-j="${j}" aria-label="Löschen">✕</button></span>${it.sub.length?`<ul>${it.sub.map((s,k)=>`<li><span class="r"><span>${esc(s)}</span><button class="del" data-j="${j}" data-k="${k}" aria-label="Löschen">✕</button></span></li>`).join('')}</ul>`:''}</li>`).join('')}</ul>`:'<p>Keine Einträge.</p>')+
     `${parent[L.title]&&lists.some(M=>M.title===parent[L.title])?`<div class="cols"><b>Hängt an:</b> ${esc(parent[L.title])} <button class="lk" id="toMe">Wieder an „Ich“ hängen</button></div>`:''}<div class="cols"><b>Größe:</b> <input type="range" id="size" min="0.6" max="2.5" step="0.05" value="${K(i)}" aria-label="Größe"><small>klein ↔ groß</small></div><div class="cols"><b>Nähe zu mir:</b> <input type="range" id="dist" min="0.35" max="${Math.max(2.5,place[L.title]?.d||1)}" step="0.05" value="${(place[L.title]||{}).d??1}" aria-label="Nähe zu mir"><small>nah ↔ weit</small></div><div class="cols"><b>Form:</b> ${SHAPES.map(([k,n])=>`<button class="shp${(shapes[L.title]||'pill')===k?' on':''}" data-s="${k}" aria-label="${n}" title="${n}"><svg viewBox="0 0 40 40" width="26" height="26">${shp(k,20,20,k==='pill'?34:14,k==='pill'?18:14,'currentColor')}</svg></button>`).join('')}</div><div class="cols"><b>Farbe:</b> ${COLORS.map(k=>`<button class="sw" data-c="${k}" style="background:${k}" aria-label="Farbe ${k}"></button>`).join('')}<input type="color" id="cpick" value="${c}" aria-label="Eigene Farbe"></div><div class="cols"><b>Verknüpfen:</b> ${lists.map((M,m)=>m===i?'':`<button class="lk${links.some(([A,B])=>(A===L.title&&B===M.title)||(B===L.title&&A===M.title))?' on':''}" data-m="${m}">${esc(M.title)}</button>`).join('')||'–'}</div><button class="ghost dellist" id="dellist">Ganze Liste löschen</button>`;
@@ -436,7 +441,7 @@ function refresh(){
  if(only&&!f)return '';
  const items=l.items,all=items.flatMap(x=>[x.t,...x.sub]),match=all.find(s=>s.toLowerCase().includes(q));
  if(q&&!match&&!l.title.toLowerCase().includes(q))return '';
- return '<button class="card" data-index="'+i+'" style="--c:'+col(i)+'"><b>'+(f?'★ ':'')+esc(l.title)+'</b>'+meter(l)+esc((q?match:items.slice(0,3).map(x=>x.t).join(' · '))?.slice(0,90)||'')+'</button>'
+ return '<button class="card'+(f?' favorite':'')+'" data-index="'+i+'" style="--c:'+col(i)+'"><b>'+(f?'★ ':'')+esc(l.title)+'</b>'+meter(l)+esc((q?match:items.slice(0,3).map(x=>x.t).join(' · '))?.slice(0,90)||'')+'</button>'
  }).join('')||'<p>'+(q?'Keine Treffer':only?'Noch keine Favoriten. Öffne eine Liste und tippe auf ☆.':'Tippe auf „+ Liste“, um anzufangen.')+'</p>'
 }
 $('query').oninput=refresh;
